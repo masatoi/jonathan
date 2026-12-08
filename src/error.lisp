@@ -5,7 +5,8 @@
            :<jonathan-unexpected-eof-error>
            :<jonathan-incomplete-json-error>
            :<jonathan-not-supported-error>
-           :<jonathan-without-tail-surrogate-error>))
+           :<jonathan-without-tail-surrogate-error>
+           :<jonathan-number-out-of-range-error>))
 (in-package :jonathan.error)
 
 (define-condition <jonathan-error> (simple-error)
@@ -41,3 +42,15 @@
    (lambda (condition stream)
      (declare (ignore condition))
      (format stream "Lead Surrogate without Tail Surrogate"))))
+
+;; Carries only the offending size, not the input: the input can be megabytes long,
+;; and this report ends up in request logs.
+(define-condition <jonathan-number-out-of-range-error> (<jonathan-error>)
+  ((what :initarg :what :documentation "Which limit was exceeded.")
+   (size :initarg :size :documentation "The size that exceeded it.")
+   (limit :initarg :limit :documentation "The limit."))
+  (:report
+   (lambda (condition stream)
+     (with-slots (what size limit) condition
+       (format stream "Number ~a ~a exceeds the limit of ~a." what size limit))))
+  (:documentation "A number too long, or with too large an exponent, to parse safely."))

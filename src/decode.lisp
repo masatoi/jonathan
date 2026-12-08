@@ -10,6 +10,8 @@
            :*empty-object-value*
            :*empty-array-value*
            :*array-as-vector-p*
+           :*max-number-length*
+           :*max-exponent*
            :parse))
 (in-package :jonathan.decode)
 
@@ -34,6 +36,35 @@
 @doc
 "When it's true, convert JSON Array to Lisp Vector."
 (defvar *array-as-vector-p* nil)
+
+@doc
+"Maximum characters in a number's integer and fraction digits.
+Bounded because PARSE-INTEGER is quadratic in the length: 1 MB of digits takes about 90 s."
+(defvar *max-number-length* 1000)
+
+@doc
+"Maximum absolute value of a number's exponent.
+Bounded because the exponent is applied with exact EXPT: 1e10000000 takes about 78 s."
+(defvar *max-exponent* 400)
+
+(defun check-number-length (length)
+  (when (> length *max-number-length*)
+    (error '<jonathan-number-out-of-range-error>
+           :what "length" :size length :limit *max-number-length*)))
+
+(defun parse-exponent (string)
+  ;; Bound the digits before PARSE-INTEGER: PARSE declares the exponent a fixnum
+  ;; under (safety 0), so a longer one would be undefined behaviour, not an error.
+  (check-number-length (length string))
+  (let ((digits (length (string-left-trim "+-0" string))))
+    (when (> digits 9)
+      (error '<jonathan-number-out-of-range-error>
+             :what "exponent digits" :size digits :limit 9)))
+  (let ((exponent (parse-integer string)))
+    (when (> (abs exponent) *max-exponent*)
+      (error '<jonathan-number-out-of-range-error>
+             :what "exponent" :size exponent :limit *max-exponent*))
+    exponent))
 
 (defmacro make-normalizer (keywords)
   (let ((normalizer-block (gensym)))
@@ -273,6 +304,7 @@
                         :eof
                           (return-from read-number))
                        (bind (num-str (skip-while integer-char-p))
+                         (check-number-length (length num-str))
                          (let ((num (the fixnum (parse-integer num-str)))
                                (neg (the boolean (char= #\- (schar num-str 0)))))
                            (when (with-allowed-last-character ()
@@ -281,6 +313,7 @@
                                    (block nil
                                      (let ((rest-start (the fixnum (pos))))
                                        (bind (rest-num-str (skip-while integer-char-p))
+                                         (check-number-length (+ (length num-str) (length rest-num-str)))
                                          (let* ((rest-num (parse-integer rest-num-str))
                                                 (digits-len (the fixnum (- (pos) rest-start)))
                                                 (bits-len (the fixnum (+ digits-len (length num-str) (if neg -1 0))))
@@ -295,7 +328,7 @@
                                    (block nil
                                      (bind (exp-num-str (skip-while (lambda (char) (or (integer-char-p char)
                                                                                        (char= char #\+)))))
-                                       (let ((exp-num (the fixnum (parse-integer exp-num-str))))
+                                       (let ((exp-num (the fixnum (parse-exponent exp-num-str))))
                                          (return (* num
                                                     (if (< exp-num 0)
                                                         (float (expt 10 exp-num))

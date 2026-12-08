@@ -12,7 +12,7 @@
 
 (diag "jonathan-test.decode")
 
-(plan 32)
+(plan 36)
 
 (defvar *upper-exponent* (gensym "upper"))
 (defvar *lower-exponent* (gensym "lower"))
@@ -338,5 +338,33 @@
   (is (parse "-35.659108")
       -35.659107
       "Can parse negative single-float"))
+
+(subtest "number limits"
+  (flet ((digits (n) (make-string n :initial-element #\9)))
+    (is (parse "1e400") (expt 10 400)
+        "An exponent at the limit parses.")
+    (is (parse "1e+0000400") (expt 10 400)
+        "Leading zeros do not count against the exponent.")
+    (is (length (princ-to-string (parse (digits 1000)))) 1000
+        "A number at the length limit parses.")
+    (is-error (parse "1e401") '<jonathan-number-out-of-range-error>
+              "An exponent over the limit is rejected.")
+    (is-error (parse "1e-401") '<jonathan-number-out-of-range-error>
+              "A negative exponent over the limit is rejected.")
+    (is-error (parse "1e10000000000000000000000") '<jonathan-number-out-of-range-error>
+              "An exponent beyond a fixnum is rejected before it is read.")
+    (is-error (parse (digits 1001)) '<jonathan-number-out-of-range-error>
+              "An integer over the length limit is rejected.")
+    (is-error (parse (concatenate 'string "0." (digits 1000))) '<jonathan-number-out-of-range-error>
+              "A fraction over the length limit is rejected.")
+    (is-error (parse "{\"a\":[1e999999999]}") '<jonathan-error>
+              "A nested number over the limit is a <jonathan-error>.")
+    (let ((*max-exponent* 2))
+      (is-error (parse "1e3") '<jonathan-number-out-of-range-error>
+                "*max-exponent* can be rebound."))
+    (let ((start (get-internal-real-time)))
+      (is-error (parse (digits 1000000)) '<jonathan-number-out-of-range-error>)
+      (ok (< (- (get-internal-real-time) start) internal-time-units-per-second)
+          "A megabyte of digits is rejected without parsing it."))))
 
 (finalize)

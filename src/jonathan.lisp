@@ -7,7 +7,8 @@
                 :<jonathan-unexpected-eof-error>
                 :<jonathan-incomplete-json-error>
                 :<jonathan-not-supported-error>
-                :<jonathan-without-tail-surrogate-error>)
+                :<jonathan-without-tail-surrogate-error>
+                :<jonathan-number-out-of-range-error>)
   (:import-from :jonathan.encode
                 :*octets*
                 :*from*
@@ -28,6 +29,8 @@
                 :*empty-object-value*
                 :*empty-array-value*
                 :*array-as-vector-p*
+                :*max-number-length*
+                :*max-exponent*
                 :parse)
   (:import-from :jonathan.helper
                 :with-output-to-string*
@@ -43,11 +46,14 @@
            :*empty-object-value*
            :*empty-array-value*
            :*array-as-vector-p*
+           :*max-number-length*
+           :*max-exponent*
            :<jonathan-error>
            :<jonathan-unexpected-eof-error>
            :<jonathan-incomplete-json-error>
            :<jonathan-not-supported-error>
            :<jonathan-without-tail-surrogate-error>
+           :<jonathan-number-out-of-range-error>
            :parse
            :write-key
            :write-value
